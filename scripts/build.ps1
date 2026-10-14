@@ -32,6 +32,7 @@ if (!$ReferenceAssemblies) {
     if (!$GameDataDir) { $GameDataDir = Join-Path $GameDir 'data_sts2_windows_x86_64' }
     $testArgs += $GameDataDir, (Join-Path $repoRoot 'src/TouchSts2/bin/Release/net9.0/TouchSts2.dll')
 } else {
+    $testArgs += (Join-Path $repoRoot 'src/TouchSts2/bin/Release/net9.0/TouchSts2.dll')
     Write-Host 'Reference build: runtime game API checks require installed game assemblies and are not run here.'
 }
 & dotnet @testArgs

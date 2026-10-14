@@ -163,8 +163,8 @@ internal static class TouchRuntime
         if (mouse.Pressed && mouse.ButtonIndex is MouseButton.Left or MouseButton.Right)
         {
             _controllerSuspended = false;
-            if (Active && NControllerManager.Instance is { InputType: not InputType.MouseAndKeyboard } controller)
-                controller.ForceMouseMode();
+            if (Active && NControllerManager.Instance is { } controller)
+                GameCompatibility.SwitchToMouse(controller, mouse);
             RefreshCursor();
         }
         if (!Active) return false;
@@ -228,9 +228,10 @@ internal static class TouchRuntime
         {
             _initialized = true;
             SettingsIntegrations.Initialize();
-            GD.Print($"[TouchSts2] game={NGame.GetGameVersion()}; engine={Engine.GetVersionInfo()}; display={DisplayServer.GetName()}; dpi={DisplayServer.ScreenGetDpi()}; emulateMouseFromTouch={Input.EmulateMouseFromTouch}; viewport={ViewSize}");
-            if (!NGame.GetGameVersion().Contains("0.111.0"))
-                GD.PushWarning("[TouchSts2] Game differs from the v0.111.0 API baseline; runtime validation required.");
+            string version = GameCompatibility.GameVersion;
+            GD.Print($"[TouchSts2] game={version}; engine={Engine.GetVersionInfo()}; display={DisplayServer.GetName()}; dpi={DisplayServer.ScreenGetDpi()}; emulateMouseFromTouch={Input.EmulateMouseFromTouch}; viewport={ViewSize}");
+            if (!GameCompatibility.IsSupportedVersion(version))
+                GD.PushWarning($"[TouchSts2] Game version {version} is outside the supported API baselines ({GameCompatibility.SupportedBaselines}); runtime validation required.");
         }
         if (!NGame.IsGameFocusedWindow())
         {
@@ -241,7 +242,7 @@ internal static class TouchRuntime
             _primaryTouch = null;
             return;
         }
-        if (NControllerManager.Instance.InputType != InputType.MouseAndKeyboard)
+        if (GameCompatibility.IsUsingDirectionalNavigation(NControllerManager.Instance))
         {
             _controllerSuspended = true;
             if (HasCard) Cancel("directional navigation");

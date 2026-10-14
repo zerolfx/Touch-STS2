@@ -13,12 +13,17 @@ $fixtures = @{
     'missing-dll' = 'exactly the mod DLL'
     'wrong-manifest' = 'Packaged manifest differs'
     'empty-guide' = 'Player guide is empty'
+    'unsupported-minimum' = 'Minimum game version exceeds supported stable game version 0.107.1'
+    'invalid-minimum' = 'Minimum game version must have three numeric components'
+    'two-part-minimum' = 'Minimum game version must have three numeric components'
+    'four-part-minimum' = 'Minimum game version must have three numeric components'
 }
 foreach ($case in $fixtures.Keys) {
     $folder = Join-Path $scratch $case
     New-Item -ItemType Directory -Path $folder | Out-Null
     $archivePath = Join-Path $folder (Split-Path $PackagePath -Leaf)
     Copy-Item -LiteralPath $PackagePath -Destination $archivePath
+    $fixtureManifest = $manifest
     $zip = [IO.Compression.ZipFile]::Open($archivePath, [IO.Compression.ZipArchiveMode]::Update)
     try {
         switch ($case) {
@@ -36,10 +41,29 @@ foreach ($case in $fixtures.Keys) {
                 $zip.GetEntry('TouchSts2/PLAYTEST.md').Delete()
                 $null = $zip.CreateEntry('TouchSts2/PLAYTEST.md')
             }
+            { $_ -in 'unsupported-minimum', 'invalid-minimum', 'two-part-minimum', 'four-part-minimum' } {
+                # Use identical fixture bytes as the baseline so validation reaches
+                # the version contract instead of rejecting a manifest mismatch.
+                $fixtureManifest = Join-Path $folder 'TouchSts2.json'
+                $fixtureMetadata = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+                $fixtureMetadata.min_game_version = switch ($case) {
+                    'unsupported-minimum' { '0.111.0' }
+                    'invalid-minimum' { '0.107.1-beta' }
+                    'two-part-minimum' { '0.107' }
+                    'four-part-minimum' { '0.107.1.0' }
+                }
+                $fixtureJson = $fixtureMetadata | ConvertTo-Json
+                [IO.File]::WriteAllText($fixtureManifest, $fixtureJson)
+                $zip.GetEntry('TouchSts2/TouchSts2.json').Delete()
+                $entry = $zip.CreateEntry('TouchSts2/TouchSts2.json')
+                $bytes = [IO.File]::ReadAllBytes($fixtureManifest)
+                $stream = $entry.Open()
+                try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
+            }
         }
     } finally { $zip.Dispose() }
-    $diagnostic = & dotnet $checker $archivePath $manifest $strings 2>&1 | Out-String
-    if ($LASTEXITCODE -eq 0 -or $diagnostic -notmatch [regex]::Escape($fixtures[$case])) {
+    $diagnostic = & dotnet $checker $archivePath $fixtureManifest $strings 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 1 -or $diagnostic -notmatch '(?m)^FAIL: ' -or $diagnostic -notmatch [regex]::Escape($fixtures[$case])) {
         throw "Verifier did not reject $case for the expected reason: $diagnostic"
     }
     if (Test-Path -LiteralPath ($archivePath + '.verification.json')) {
@@ -48,6 +72,7 @@ foreach ($case in $fixtures.Keys) {
     Write-Host "PASS: package verifier rejects $case."
     # Remove only known fixture files; no recursive cleanup of computed paths.
     Remove-Item -LiteralPath $archivePath
+    if ($fixtureManifest -ne $manifest) { Remove-Item -LiteralPath $fixtureManifest }
     Remove-Item -LiteralPath $folder
 }
 Remove-Item -LiteralPath $scratch

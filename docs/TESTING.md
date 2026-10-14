@@ -8,7 +8,7 @@ The recorded game baseline is Windows STS2 v0.111.0, MegaDot 4.5.1-m.14, and .NE
 
 ## Current offline checks
 
-Version 0.2.10 builds in Release with zero warnings and zero errors. The checks cover:
+Version 0.2.11 builds in Release against stable v0.107.1 references with zero warnings and zero errors. The checks cover:
 
 | Group | Coverage |
 |---|---|
@@ -17,10 +17,25 @@ Version 0.2.10 builds in Release with zero warnings and zero errors. The checks 
 | 28 cursor checks | Initial opacity, rotation, pointer following, repeated presses, held fade, release, cleanup, and snap timing at 30/60/144 Hz |
 | 73 installed RitsuLib checks | Actual page registration, 16-language labels, preserved preferences, live reads/writes, default resets, no duplicate save, and page replacement |
 | 23 pending confirmation checks | Preview has no gameplay side effects; replacement, cancellation, invalidation, cleanup reentrancy, and repeated/failed submission |
+| 15 version warning checks | Stable v0.107.1 and beta v0.111.0, version prefixes and suffixes, unknown versions, and misleading version substrings |
 | Optional settings integration | Installed RitsuLib public APIs execute without starting Godot; absence of the plugin leaves native settings available |
 | Cursor resource | Embedded texture matches the STS1 PC SHA-256 |
 | 25 patch targets | Actual game method signatures and associated mouse, position, scroll, target, reward-preview, treasure, simple-grid, event, and Crystal Sphere contracts resolve |
 | Embedded localization | Release DLL contains all 16 language tables |
+
+## 0.2.11 stable-branch compatibility
+
+Checked on October 14, 2026:
+
+- The shared DLL builds against the locked stable `Book.StS2.RefLib` v0.107.1 compile assets. The package declares `min_game_version: 0.107.1`, so the stable loader's numeric lower-bound check accepts it.
+- All 25 patch targets, private fields, scroll contracts, and the stable input adapter resolve against the published v0.107.1 API signatures. This uses stripped game references with actual Godot/Harmony dependencies; reference method bodies are not executed and cannot validate stable gameplay behavior.
+- The same stable-built DLL passes the complete contract check against installed beta v0.111.0 assemblies, including its directional-navigation and force-mouse APIs.
+- All 570 existing pure checks and 15 version-warning checks pass. The single-DLL test invocation runs the version policy and embedded-resource checks without installed game assemblies, including in CI.
+- Package validation passes, and all ten malformed-package fixtures are rejected. Four fixtures cover a beta-only minimum and invalid minimum-version formats, reaching the version check with matching fixture manifests.
+- Verification tools catch failures at their CLI entry point and return exit code `1` with a `FAIL:` diagnostic. All ten malformed fixtures require that exact exit code, avoiding unhandled CLR errors and Windows crash dialogs.
+- An isolated beta v0.111.0 headless startup with Steam disabled loads 0.2.11, installs all 25 patches, reports the expected game version without a mod version warning, and exits with code 0. Native task and engine shutdown diagnostics are present; no mod initialization or runtime failure is reported.
+
+A real stable v0.107.1 session is still needed to verify controller-to-touch handoff, card play, and the selection flows. No new physical-device or full gameplay acceptance is claimed.
 
 The 0.2.6 treasure fix reuses the existing confirmation lifecycle. Source inspection verifies that staging does not call the native vote method, and the added patch and private fields resolve against the installed game. This is not a live multiplayer result.
 
@@ -88,7 +103,7 @@ The 0.2.8 menu-cursor change checks the displayed submenu, preserving the native
 
 ## Continuous integration
 
-GitHub Actions builds the managed DLL on one Ubuntu runner using a pinned, locked compile-only reference package. The job runs the pure checks and inspects the final ZIP's allowlist, manifest, assembly identity/version, embedded translations, and cursor hash. Six malformed-package fixtures verify rejection of unexpected payloads and missing or changed files. Each successful build uploads the installation ZIP, a checksum, and a per-file verification report.
+GitHub Actions builds the managed DLL on one Ubuntu runner using a pinned, locked stable compile-only reference package. The job runs the pure and version-warning checks and inspects the final ZIP's allowlist, manifest, assembly identity/version, embedded translations, and cursor hash. Ten malformed-package fixtures verify rejection of unexpected payloads, missing or changed files, and minimum-version regressions. Each successful build uploads the installation ZIP, a checksum, and a per-file verification report.
 
 The 25 runtime patch-contract checks require actual installed game assemblies and remain part of the installed-game build. Reference-only CI reports this distinction explicitly. The cloud job does not start the game. See [build and release](BUILD.md) for commands and artifact details.
 

@@ -2,6 +2,12 @@
 
 Release notes describe implementation changes. Offline checks and in-game validation are recorded separately in the [test report](docs/TESTING.md).
 
+## 0.2.11 - 2026-10-14
+
+- Fix mod loading on the default stable game branch (v0.107.1).
+- Support mouse/controller switching on both stable v0.107.1 and beta v0.111.0.
+- Remove the mod's incorrect game-version warning on the supported stable branch.
+
 ## 0.2.10 - 2026-09-22
 
 - Clear native hover explicitly after combat pointer parking, including when the display backend ignores cursor warping.

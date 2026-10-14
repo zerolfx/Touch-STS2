@@ -4,7 +4,7 @@
 
 Install the packaged `TouchSts2` folder using the game's mod installation procedure, then restart the game. The package contains the mod DLL, matching manifest, and this guide; it requires no additional mods.
 
-Accept the game's initial mod-loading warning with a mouse or controller. Enabling mods uses a separate modded save tree; the game copies the original saves on the first modded launch.
+Accept the game's initial mod-loading warning with a mouse or controller. Enabling mods uses a separate modded save tree; automatic save-import behavior depends on the game version.
 
 Input settings provide **Touchscreen mode**, **Hold to inspect**, and **Touch feedback**, translated into the current game language. Touchscreen mode defaults to off and changes immediately. The two optional aids default to on. Preferences are stored in `TouchSts2.cfg` and apply across save slots.
 
@@ -50,7 +50,9 @@ Touch feedback uses STS1 PC's original orb texture and fade formula. It fades ev
 
 ## Compatibility
 
-The implementation targets STS2 v0.111.0. User acceptance was completed on September 20, 2026, with recordings demonstrating combat, reward selection, and shop confirmation. The recordings do not identify the input hardware. The co-op treasure confirmation added in 0.2.6 and event interactions added in 0.2.7 have offline checks but still need in-game acceptance.
+The shared DLL targets stable STS2 v0.107.1 and beta v0.111.0, with `min_game_version` set to `0.107.1`. Stable compatibility has compile and API-signature checks; a full stable-branch gameplay session remains necessary. The game's initial consent warning for loading mods is expected.
+
+User acceptance on beta v0.111.0 was completed on September 20, 2026, with recordings demonstrating combat, reward selection, and shop confirmation. The recordings do not identify the input hardware. The co-op treasure confirmation added in 0.2.6 and event interactions added in 0.2.7 have offline checks but still need in-game acceptance.
 
 Physical touch, Windows long-press promotion, multiple fingers, Steam Deck/gamescope, controller hardware, and multiplayer require further device testing. See [testing](TESTING.md) for exact evidence and the manual checklist.
 

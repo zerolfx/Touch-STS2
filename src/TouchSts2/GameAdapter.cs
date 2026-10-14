@@ -25,7 +25,7 @@ using MegaCrit.Sts2.Core.Events.Custom.CrystalSphereEvent;
 
 namespace TouchSts2;
 
-/// <summary>All version-sensitive patch points and private-member access live here.</summary>
+/// <summary>Version-sensitive patch points and private-member access for touch overrides.</summary>
 internal static class GameAdapter
 {
     private static readonly Harmony Patches = new("touchsts2.input");
@@ -101,6 +101,7 @@ internal static class GameAdapter
             if (item.Prefix is nameof(ShopSelected) or nameof(RestSelected) or nameof(CrystalCellSelected) && item.Method.ReturnType != typeof(Task))
                 throw new InvalidOperationException($"Unexpected return type: {item.Method}");
         }
+        GameCompatibility.ValidateContract();
         TouchUi.ValidateContract();
         return resolved.Select(s => (s.Method, s.Prefix, s.Postfix)).ToArray();
     }
