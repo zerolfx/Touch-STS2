@@ -332,21 +332,42 @@ static void RunChecks(string[] args)
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
         var versions = new (string? Version, bool Supported)[]
         {
-            ("0.107.1", true), ("v0.107.1", true), ("0.111.0", true), ("v0.111.0", true),
-            ("0.111.0-beta", true), ("v0.111.0+build", true),
-            (null, false), ("", false), ("UNKNOWN", false), ("0.107.10", false),
-            ("0.111.00", false), ("10.111.0", false), ("0.111.0.1", false),
-            ("foo0.111.0", false), ("0.107.2", false)
+            ("0.107.1", true), ("v0.107.1", true), ("0.111.1", true), ("v0.111.1", true),
+            ("0.114.0", true), ("v0.114.0", true), ("0.111.0", true), ("0.113.1", true),
+            ("0.107.2", true), ("0.107.10", true),
+            ("0.114.0-beta", true), ("v0.114.0+build", true),
+            (null, false), ("", false), ("UNKNOWN", false),
+            ("0.107.0", false), ("0.106.9", false), ("0.114.1", false), ("0.115.0", false),
+            ("1.0.0", false), ("0.111.00", false), ("10.111.0", false), ("0.111.0.1", false),
+            ("foo0.111.0", false), ("0.111.99999999999", false)
         };
         foreach (var (version, supported) in versions)
             Equal(supported, (bool)versionPolicy.Invoke(null, new object?[] { version })!, $"version warning policy: {version ?? "<null>"}");
-        Console.WriteLine($"PASS: {versions.Length} stable/beta version warning checks.");
+        Console.WriteLine($"PASS: {versions.Length} version range warning checks.");
         if (args.Length >= 2)
         {
             var validate = mod.GetType("TouchSts2.GameAdapter", true)!.GetMethod("ValidateContract",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
             var seams = (string[])validate.Invoke(null, null)!;
-            Console.WriteLine($"PASS: {seams.Length} game API patch targets, input-mode adapters, mouse/position fields, scroll contracts, native target property and reward preview entry resolved.");
+            Console.WriteLine($"PASS: {seams.Length} game API patch targets, input-mode adapters, mouse/position fields, scroll contracts, native target property, reward preview entry and shop inspect seams resolved.");
+            var previewRule = mod.GetType("TouchSts2.TouchUi", true)!.GetMethod("HasNativePreview",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+            var slots = new (string Type, bool Preview)[]
+            {
+                ("NMerchantCard", true), ("NMerchantRelic", true), ("NMerchantPotion", false),
+                ("NMerchantCardRemoval", false), ("NBlitzMerchantSlot", false)
+            };
+            int slotChecks = 0;
+            foreach (var (name, preview) in slots)
+            {
+                // Blitz slots exist on the beta branch only; the rest are on every supported version.
+                var slotType = Type.GetType($"MegaCrit.Sts2.Core.Nodes.Screens.Shops.{name}, sts2");
+                if (slotType == null) { Console.WriteLine($"SKIP: {name} is absent from this game branch."); continue; }
+                Equal(preview, (bool)previewRule.Invoke(null, new object?[] { slotType })!,
+                    $"shop slot native preview: {name}");
+                slotChecks++;
+            }
+            Console.WriteLine($"PASS: {slotChecks} shop slot preview checks.");
             Console.WriteLine("This is a static API check, not proof that in-game input works.");
         }
         using var strings = mod.GetManifestResourceStream("TouchSts2.Localization.strings.json")

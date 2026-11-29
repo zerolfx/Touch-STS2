@@ -28,6 +28,10 @@ The main-menu home page, Esc pause menu, and settings (including RitsuLib's Mod 
 
 Card rewards, generic card/relic choices, shop purchases, removal services, and rest-site options use selection followed by a native confirmation button. Existing skip and other reward controls remain available. Selecting another item replaces the pending choice; tapping empty space or pressing Escape clears it.
 
+With **Hold to inspect** enabled, holding a shop card or relic opens the game's own inspector screen without buying anything, including an item you cannot afford. Potions, the removal service, and Blitz tokens have no such screen and show their whole description while a finger rests on them, so they keep ordinary tap handling.
+
+Once a purchase is selected, the item's description stays on screen while you reach the confirmation checkmark, and disappears when the purchase is confirmed or cleared. Check that it never remains behind after leaving the shop, never covers an inspector screen, and clears after cancelling with a tap on the item's price row rather than its icon.
+
 Co-op treasure chests also require confirmation, even when only one relic is available. Tapping a relic previews it locally; only the confirmation button submits your vote to the party. You can change your choice before confirming. Unconfirmed choices are canceled when the screen closes or relic distribution starts.
 
 Simple card grids, including event rewards and generated-card choices, use their existing confirmation button in touchscreen mode. Select the required number of cards, adjust the selection if needed, then confirm.
@@ -50,7 +54,7 @@ Touch feedback uses STS1 PC's original orb texture and fade formula. It fades ev
 
 ## Compatibility
 
-The shared DLL targets stable STS2 v0.107.1 and beta v0.111.0, with `min_game_version` set to `0.107.1`. Stable compatibility has compile and API-signature checks; a full stable-branch gameplay session remains necessary. The game's initial consent warning for loading mods is expected.
+The shared DLL targets stable STS2 v0.111.1 and beta v0.114.0, with `min_game_version` set to `0.107.1`; its verified version range runs from v0.107.1 through v0.114.0. Stable compatibility has compile and API-signature checks; a full stable-branch gameplay session remains necessary. Beta-branch Blitz runs use the same combat gestures and the same reward, shop, rest, and event confirmations, because Blitz reuses those screens. Dread runs are standard runs at ascension 10 with an extra per-act boss rule, on the same screens. The game's initial consent warning for loading mods is expected.
 
 User acceptance on beta v0.111.0 was completed on September 20, 2026, with recordings demonstrating combat, reward selection, and shop confirmation. The recordings do not identify the input hardware. The co-op treasure confirmation added in 0.2.6 and event interactions added in 0.2.7 have offline checks but still need in-game acceptance.
 

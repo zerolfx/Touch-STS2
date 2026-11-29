@@ -52,6 +52,41 @@ Both `MouseReleased` and `Released` are wired to the click path. A future patch 
 
 Suggested fix: provide a touch entry point and absolute-position selection while retaining the native wheel and synchronization. Avoid conflicts with card drags and inspection holds.
 
+## Blitz coverage, reviewed on v0.114.0
+
+Blitz is beta-only content added in game v0.113.0. Reviewed against the installed beta v0.114.0 assemblies and packed scenes; no gameplay session was run.
+
+| Blitz surface | Disposition |
+|---|---|
+| Combat | Identical card-play chain; combat gestures apply unchanged |
+| Merchant room | `NBlitzMerchantSlot` inherits `NMerchantSlot.OnSelected`, so purchase confirmation already applies. Entries cost nothing, so the insufficient-gold passthrough cannot fire, and the staged guard holds because Blitz entries are built once and never restocked |
+| Merchant token button | Opens the rug reversibly; not a commit surface |
+| Setup screen | Standard character-select controls; already select-then-confirm |
+| Top-bar map | `NBlitzTopBarMapPoint` emits `Released` with no subscriber, so taps are inert; the strip neither scrolls nor pans, and a resting finger raises its node tip through native hover |
+| Card rewards, rest sites, act-start Ancient event, Neow grid | Existing patched screens |
+| Card-targeting tokens | Open `NCardGridSelectionScreen` siblings of the sealed `NSimpleCardSelectScreen`. Those screens carry native preview and confirmation, which this mod relies on rather than patches |
+| Solo treasure chest | Blitz runs two picking rounds over two relics, so both are awarded and the tap order carries no loss; the solo bail-out in `TreasureRelicSelected` stays correct |
+| Unspent tokens on proceed | Forfeited without a mod confirmation, as in a paid shop. The native red token and proceed state signal it, and skip/proceed controls remain deliberately native |
+
+Shop descriptions now have a hold-to-inspect path through `NMerchantSlot`: a held card or relic opens the native inspector screen, resolved per concrete type so no Blitz type is named. A Blitz token has no such screen and its whole description is already on screen under a resting finger, so it keeps native tap handling rather than a hold that would only swallow the tap. Top-bar map node tips need no mod path, because `NBlitzTopBarMapPoint` is an ordinary `NClickableControl` whose hover builds the tip and whose tap does nothing, so a resting finger already raises it. The description also stays pinned once a purchase is staged, including a Blitz token's, so the trip to the confirmation button no longer clears it; that is a `ClearHoverTip` prefix in the shape of the existing Crystal Sphere hover pin, released from the confirmation's own cleanup. Two deliberate differences from that precedent are recorded in the [architecture](ARCHITECTURE.md): the pin suppresses only tip removal, so crossing another slot with a pointer still creates that slot's own tip beside the pinned one, and the staged slot still plays its shrink-back animation, because the pinned tip stays welded to the slot and the merchant hand keeps pointing at it.
+
+## Dread coverage, reviewed on v0.114.0
+
+Dread (恐惧) is beta-only content: a run forced to ascension 10 where each act's boss imposes a dominion. Reviewed against the installed beta v0.114.0 assemblies and packed scenes; no gameplay session was run.
+
+| Dread surface | Disposition |
+|---|---|
+| Setup and co-op lobby | A copy of character select: `NCharacterSelectButton` selection is reversible and the native `NConfirmButton` commits. Nothing on the screen scrolls, so no drag can select |
+| Rotating-streak tickbox | An `NTickbox` toggle; reversible, and nothing commits until embark |
+| Rooms, rewards, shops, rest sites, events | Standard types. Dread adds no room, screen, or reward type, and no subclass of a patched type |
+| Knowledge Demon dominion | Opens the patched `NChooseACardSelectionScreen`; the other twelve dominions open no choice screen |
+| Co-op synchronizers | Unchanged by Dread, including the treasure, event, map, and merchant paths |
+| First-visit disclaimer | Its confirm button is hit-testable during the delayed fade-in, so a stray tap can dismiss it unread. The information stays reachable from the info button, and Blitz has the same shape |
+
+The per-act dominion is stated only in the top-bar boss icon's hover tip, which in Dread replaces the boss tip. That needs no mod path either, for the same reason as the Blitz map strip: `NTopBarBossIcon` is an ordinary `NClickableControl` whose `OnFocus` builds the dominion tip and whose press has no action, so a resting finger raises it and nothing competes for the release.
+
+Neither mode overrides any of the 26 patched methods, checked across the v0.107.1, v0.111.0, and v0.114.0 assemblies; an override would make `AccessTools.DeclaredMethod` stop firing silently. The newest target, `NMerchantSlot.ClearHoverTip`, is structurally immune: it is non-virtual, and no merchant-slot subclass declares a member of that name on any of the three. One shape to watch: the patched `NSimpleCardSelectScreen.OnCardClicked` is itself an override of `NCardGridSelectionScreen.OnCardClicked`, and its five sibling screens are deliberately unpatched, four because they supply their own cancel/confirm preview and the combat pile screen because it keeps STS1's direct pick. A grid screen added under that base in a future beta would land in the same blind spot.
+
 ## STS1 fidelity differences
 
 - **Dragging tips:** `AbstractCard.renderCardTip` and `TipHelper.render` permit tips in some touchscreen dragging states, but suppress them during targeting and in the drop zone. STS2 removes tips in `NMouseCardPlay.StartCardDrag`; the mod recreates/protects them for stationary inspection after release, not throughout those drag states. Matching this needs state-specific handling and visual comparison.

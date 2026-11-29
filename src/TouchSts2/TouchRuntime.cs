@@ -509,6 +509,10 @@ internal static class TouchRuntime
         GD.PushError($"[TouchSts2] Runtime failure; touch overrides disabled: {error}");
         try { Cancel("runtime failure"); }
         catch (Exception cleanupError) { GD.PushError($"[TouchSts2] Cleanup failed: {cleanupError}"); }
+        // Ticking stops below, so nothing else would run the staged cleanup or remove the
+        // confirmation button: release it here, before the fault disables the overrides.
+        try { TouchConfirmation.Clear(); }
+        catch (Exception cleanupError) { GD.PushError($"[TouchSts2] Confirmation cleanup failed: {cleanupError}"); }
         _faulted = true;
         _play = null;
         RefreshCursor();

@@ -8,7 +8,7 @@ The recorded game baseline is Windows STS2 v0.111.0, MegaDot 4.5.1-m.14, and .NE
 
 ## Current offline checks
 
-Version 0.2.11 builds in Release against stable v0.107.1 references with zero warnings and zero errors. The checks cover:
+Version 0.2.12 builds in Release against stable v0.107.1 references with zero warnings and zero errors. The checks cover:
 
 | Group | Coverage |
 |---|---|
@@ -16,12 +16,27 @@ Version 0.2.11 builds in Release against stable v0.107.1 references with zero wa
 | 102 localization checks | All 16 game languages, nonempty labels, exact locale fixtures, case handling, and fallback |
 | 28 cursor checks | Initial opacity, rotation, pointer following, repeated presses, held fade, release, cleanup, and snap timing at 30/60/144 Hz |
 | 73 installed RitsuLib checks | Actual page registration, 16-language labels, preserved preferences, live reads/writes, default resets, no duplicate save, and page replacement |
-| 23 pending confirmation checks | Preview has no gameplay side effects; replacement, cancellation, invalidation, cleanup reentrancy, and repeated/failed submission |
-| 15 version warning checks | Stable v0.107.1 and beta v0.111.0, version prefixes and suffixes, unknown versions, and misleading version substrings |
+| 26 pending confirmation checks | Preview has no gameplay side effects; replacement, cancellation, invalidation, cleanup reentrancy, repeated/failed submission, and cleanup on every exit including an invalidated preview and a rejected replacement |
+| 25 version range warning checks | The verified range v0.107.1 through v0.114.0, including stable v0.111.1 and beta v0.114.0, version prefixes and suffixes, versions below and above the range, unknown versions, and misleading version substrings |
 | Optional settings integration | Installed RitsuLib public APIs execute without starting Godot; absence of the plugin leaves native settings available |
 | Cursor resource | Embedded texture matches the STS1 PC SHA-256 |
-| 25 patch targets | Actual game method signatures and associated mouse, position, scroll, target, reward-preview, treasure, simple-grid, event, and Crystal Sphere contracts resolve |
+| 26 patch targets | Actual game method signatures and associated mouse, position, scroll, target, reward-preview, shop-inspect, shop-tip, treasure, simple-grid, event, and Crystal Sphere contracts resolve |
+| 5 shop slot preview checks | Which concrete merchant slots own a native preview, so a held card or relic opens the inspector while a potion, the removal service, or a Blitz token re-shows its description |
 | Embedded localization | Release DLL contains all 16 language tables |
+
+## Beta v0.114.0 compatibility
+
+Checked on November 29, 2026 against the installed beta v0.114.0, release commit `a7b9a9c0`:
+
+- The stable-reference build produces the shipped DLL with zero warnings and zero errors, and that DLL resolves all 26 patch targets, input-mode adapters, private fields, scroll contracts, the native target property, the reward-preview entry, and the shop inspect seams against the installed beta v0.114.0 assemblies.
+- Of the 26 patched method bodies, only `NMerchantSlot.OnSelected` changed between v0.111.0 and v0.114.0. `NMerchantSlot.ClearHoverTip`, the newest target, is the same single `NHoverTipSet.Remove(this)` call on v0.111.0 and v0.114.0, is declared on `NMerchantSlot` in the v0.107.1 reference assembly, and is non-virtual on all three, so no subclass can divert the patch. It now routes the purchase through `MerchantSynchronizer.PurchaseLocalEntry` with an unchanged signature, so re-invoking the original method still works. The input-mode detection path the mod adapts is unchanged.
+- Blitz reaches the existing confirmations without a new patch target; [architecture](ARCHITECTURE.md) records the inheritance that makes that true, and the [interaction audit](TOUCH_AUDIT.md) records the surface-by-surface disposition. Its hover-only information is now reachable: shop and token descriptions through the shop hold-to-inspect path and the pinned description during confirmation, and top-bar node tips through native hover on a resting finger.
+- No stable v0.111.1 assemblies are installed here, so the contract check has not been run against that branch. Stable v0.111.1 is published as beta v0.108.0 through v0.111.0 content, which the earlier v0.111.0 contract check covered; that is an inference from the release notes, not a signature check.
+- Dread was reviewed the same way. It adds no room, screen, or reward type; no Dread type overrides a patched method, checked across the v0.107.1, v0.111.0, and v0.114.0 assemblies; and its only mode-exclusive choice opens the patched generic card-choice screen. Its per-act dominion tip hangs on an ordinary clickable top-bar icon with no press action, so native hover raises it on a resting finger.
+- Package verification passes for the 0.2.12 payload, and the reworded minimum-version diagnostic still rejects a beta-only minimum. The ten malformed-package fixtures were not re-run on this machine, which has only Windows PowerShell 5.1; that script and `-Package` need PowerShell 7.
+- The shop touch changes were reviewed by six independent static lenses with adversarial verification, which read the game's own packed `.tscn` scene geometry. Three findings were confirmed and fixed: a hold on a slot with no native inspector could latch a slot's hover scale, tip, and merchant hand permanently when the press landed inside the slot but outside its smaller `%Hitbox` child, so only slots that own an inspector are captured now; the pinned description was released against the slot's whole rect instead of that hitbox, which could orphan a tip no later unfocus would clear; and a mod runtime fault stopped ticking without releasing a staged confirmation, which could leave a description that native mouse play could no longer remove. Two accepted differences from the Crystal Sphere precedent are recorded in the [architecture](ARCHITECTURE.md).
+- The 5 shop slot preview checks resolve their types against the installed game branch, so on a stable install the Blitz case is skipped and reported as skipped.
+- These are static API and offline checks. No Blitz, Dread, stable-branch, or physical-device gameplay session is claimed.
 
 ## 0.2.11 stable-branch compatibility
 
@@ -35,7 +50,7 @@ Checked on October 14, 2026:
 - Verification tools catch failures at their CLI entry point and return exit code `1` with a `FAIL:` diagnostic. All ten malformed fixtures require that exact exit code, avoiding unhandled CLR errors and Windows crash dialogs.
 - An isolated beta v0.111.0 headless startup with Steam disabled loads 0.2.11, installs all 25 patches, reports the expected game version without a mod version warning, and exits with code 0. Native task and engine shutdown diagnostics are present; no mod initialization or runtime failure is reported.
 
-A real stable v0.107.1 session is still needed to verify controller-to-touch handoff, card play, and the selection flows. No new physical-device or full gameplay acceptance is claimed.
+A real stable-branch session, now v0.111.1, is still needed to verify controller-to-touch handoff, card play, and the selection flows. No new physical-device or full gameplay acceptance is claimed.
 
 The 0.2.6 treasure fix reuses the existing confirmation lifecycle. Source inspection verifies that staging does not call the native vote method, and the added patch and private fields resolve against the installed game. This is not a live multiplayer result.
 

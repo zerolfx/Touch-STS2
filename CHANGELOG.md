@@ -2,6 +2,15 @@
 
 Release notes describe implementation changes. Offline checks and in-game validation are recorded separately in the [test report](docs/TESTING.md).
 
+## 0.2.12 - 2026-11-29
+
+- Hold a shop card or relic to open the game's own inspector screen without purchasing it, including one too expensive to buy. This reaches the native preview that previously needed a right-click or a controller. Potions, the removal service and Blitz tokens have no such screen and already show their whole description under a resting finger, so they keep native tap handling.
+- Keep the selected item's description on screen while the finger travels to the confirmation checkmark, so a purchase is no longer confirmed blind. The pinned description is released with the confirmation, and native hover is left in charge whenever the pointer is still on the item.
+- Release a staged confirmation when the touch runtime faults, so a mod that has disabled itself cannot leave a description or a confirmation button that native play can no longer remove.
+- Accept a verified game-version range, v0.107.1 through v0.114.0, instead of two exact baselines, so neither stable v0.111.1 nor beta v0.114.0 reports an unsupported version.
+- Report the supported versions from one constant, so the startup log and the warning cannot disagree.
+- Record Blitz and Dread coverage and the rule that beta-only game modes must be resolved by name, because the mandatory patch manifest is all-or-nothing on the stable branch.
+
 ## 0.2.11 - 2026-10-14
 
 - Fix mod loading on the default stable game branch (v0.107.1).

@@ -12,13 +12,15 @@ To build without a game installation:
 
 This restores `Book.StS2.RefLib` at exactly `0.107.1` using a checked-in NuGet lock file. Building against the stable API prevents direct calls to beta-only members from entering the shared DLL. Only its compile assets are used; package build targets, runtime assets, and access-check bypass attributes are not imported. Reference assemblies are not included in the installation package. The package publisher documents that the stripped references are published with Mega Crit's permission: [package information](https://www.nuget.org/packages/Book.StS2.RefLib/0.107.1).
 
-To also validate the runtime patch contracts against installed game assemblies (stable v0.107.1 or beta v0.111.0):
+To also validate the runtime patch contracts against installed game assemblies (stable v0.111.1 or beta v0.114.0):
 
 ```powershell
 ./scripts/build.ps1 -Package
 ```
 
 Supply `-GameDir` or `-GameDataDir` when the game installation differs from the script defaults. After restoring the selected build mode, `-NoRestore` reuses its existing dependencies. Restore again when switching between installed assemblies and reference assemblies.
+
+Use PowerShell 7.2 or newer for `-Package`. Windows PowerShell 5.1's `Compress-Archive` writes ZIP entry names with backslashes, which the verifier's exact path allowlist rejects, and [test-package-validation.ps1](../scripts/test-package-validation.ps1) needs PowerShell 7 for its compression types and native-stderr handling.
 
 The script does not start the game or install the mod. There are no additional runtime mod dependencies. Game assemblies and decompiled sources remain excluded from source control and packages.
 
@@ -29,7 +31,7 @@ The **Build and verify** workflow runs on pushes to `main`, `v*` tags, pull requ
 The job:
 
 1. Compiles the mod using the locked reference dependency.
-2. Runs 417 gesture, 102 localization, 28 cursor, 23 pending confirmation, and 15 stable/beta version-warning checks, plus embedded release-resource checks. Installed RitsuLib binding checks are run locally with the optional plugin assemblies.
+2. Runs 417 gesture, 102 localization, 28 cursor, 26 pending confirmation, and 25 version-range warning checks, plus embedded release-resource checks. Installed RitsuLib binding checks are run locally with the optional plugin assemblies.
 3. Creates the versioned installation ZIP.
 4. Inspects the ZIP and its managed DLL without executing the mod.
 5. Checks that ten deliberately malformed packages are rejected, including a minimum game version that excludes the supported stable baseline.
@@ -43,13 +45,13 @@ A tag build requires the tag to equal `v` followed by the manifest version. CI d
 
 ## Artifact validation
 
-The verifier requires an exact ZIP file allowlist. It rejects extra game DLLs, reference assemblies, duplicate entries, unexpected paths, missing files, and an empty player guide. It compares the packaged manifest with the checkout, validates its ID and payload flags, and requires the ZIP filename, manifest version, and assembly version to agree. `min_game_version` must have three numeric components and must not exceed the supported stable baseline `0.107.1`; the game rejects a mod whose minimum is higher than the running game version.
+The verifier requires an exact ZIP file allowlist. It rejects extra game DLLs, reference assemblies, duplicate entries, unexpected paths, missing files, and an empty player guide. It compares the packaged manifest with the checkout, validates its ID and payload flags, and requires the ZIP filename, manifest version, and assembly version to agree. `min_game_version` must have three numeric components and must not exceed the oldest supported game version `0.107.1`; the game rejects a mod whose minimum is higher than the running game version.
 
 PE metadata is inspected without loading the DLL. The verifier checks assembly identity and game references, exact embedded localization bytes, all 16 language tables, and the original cursor SHA-256. The JSON report records the minimum game version, commit when available, package hash, and each packaged file's hash. Checksums detect changed files; they are not a signature or proof of runtime correctness.
 
 Negative fixtures cover an extra DLL, duplicate entry, path traversal, missing DLL, substituted manifest, empty guide, a beta-only minimum, a prerelease suffix, and two- or four-part minimum versions. Run those checks after packaging with the repository's `test-package-validation.ps1` script and its `-PackagePath` parameter.
 
-Reference-only CI cannot execute the game's patch-contract reflection checks. Before release, build against the installed game assemblies to resolve the 25 patch targets and associated private fields. The cloud build and a successful contract check still do not replace in-game tests. See [testing](TESTING.md).
+Reference-only CI cannot execute the game's patch-contract reflection checks. Before release, build against the installed game assemblies to resolve the 26 patch targets and associated private fields. The cloud build and a successful contract check still do not replace in-game tests. See [testing](TESTING.md).
 
 ## Steam Workshop release
 
