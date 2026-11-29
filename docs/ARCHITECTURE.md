@@ -2,7 +2,7 @@
 
 ## Scope and evidence
 
-This document describes the current implementation against STS2 v0.111.0, release commit `41cef1ea`, using MegaDot 4.5.1-m.14 and .NET 9. Reference material included the game assembly, its XML documentation, scene definitions, project settings, and runtime logs. Decompiled line numbers depend on the extraction tool and are not treated as stable API identifiers.
+This document describes the current implementation against STS2 v0.111.0, release commit `41cef1ea`, re-verified against beta v0.114.0, release commit `a7b9a9c0`, using MegaDot 4.5.1-m.14 and .NET 9. Reference material included the game assembly, its XML documentation, scene definitions, project settings, and runtime logs. Decompiled line numbers depend on the extraction tool and are not treated as stable API identifiers.
 
 Touch-STS2 adds interaction policy while preserving native card validation, selection effects, and action submission. The reference for interaction choices is [STS1 PC's touchscreen mode](STS1_REFERENCE.md). Optional inspection gestures and scroll protection are documented additions.
 
@@ -13,7 +13,7 @@ The [interaction audit](TOUCH_AUDIT.md) records the gaps found in 0.2.6 and thei
 | Component | Responsibility |
 |---|---|
 | `ModEntry` | Load settings and install patches once; roll back on initialization failure |
-| `GameAdapter` | Resolve and install 25 version-sensitive patch targets and validate their contracts |
+| `GameAdapter` | Resolve and install 26 version-sensitive patch targets and validate their contracts |
 | `TouchRuntime` | Own combat gestures, coordinate input and native card-play controllers, resolve targets, and clean up |
 | `TouchGesture` | Pure combat gesture and card-position policy in viewport coordinates |
 | `TouchPress` | Pure tap, drag, and hold arbitration for noncombat UI |
@@ -79,6 +79,10 @@ Relics, powers, intents, and teammate details keep native focus/unfocus behavior
 
 Ordinary card holds prefer the native `AltPressed` signal and fall back to the native card inspector if the signal has no binding. Special rewards are `NRewardButton` instances rather than card holders. Their long-press path displays native `Reward.HoverTips`, consumes release, and avoids replaying a claim click. Hold expiry is checked both during ticking and on release, with the original content and screen revalidated.
 
+Shop slots are `NMerchantSlot` instances whose full inspector is reachable only through the native preview action, which a touchscreen cannot send. A hold invokes that preview, so `NMerchantCard` and `NMerchantRelic` open the native card and relic inspector screens. Only slots that declare their own preview are captured, resolved per concrete type through reflection, so Blitz needs no beta-only type reference: potions, the removal service, and Blitz tokens inherit the empty base preview, already show their whole description under a resting finger, and keep native tap handling. That boundary also keeps the mod out of a slot's hover state, which belongs to the slot's `%Hitbox` child: hover is wired from the hitbox's mouse-entered/exited signals, the hitbox is a strictly smaller rect than the slot, and only its exit reaches `OnUnfocus`, so driving `OnFocus` for a press that landed elsewhere in the slot would latch the scale, tip, and merchant hand with no way back. Capture requires a stocked entry rather than an affordable one, so an item too expensive to buy can still be inspected, and the consumed release keeps a hold from purchasing.
+
+A shop item's description is also the only statement of what a staged purchase will buy, and `NMerchantSlot.OnUnfocus` drops it as soon as the pointer leaves for the confirmation button. While that slot is the staged selection, `ClearHoverTip` is suppressed, in the same shape as the Crystal Sphere highlight pin. The pin is the mod's, so it is released from the confirmation's cleanup rather than by native hover; a pointer still on the hitbox is the exception, because native hover owns the tip there and nothing would recreate it for a finger that never left. The release tests the hitbox and not the slot's own rect for the reason above: a pointer resting on the price row would otherwise keep a tip that no later unfocus can clear. A runtime fault stops ticking, so the fault path releases the staged confirmation itself, and the pin asks for `TouchRuntime.Active` so a disabled mod cannot leave a description that native play can no longer remove. `ClearHoverTip` is non-virtual on every supported version, so no subclass can divert the patch, and its accessibility differs between branches, so it is only ever reached through the patch and through `NHoverTipSet.Remove`.
+
 ## Confirmations and selection boundaries
 
 One pending confirmation uses the game's own confirmation-button scene, animation, and sounds. It is cleared when its content, screen, focus, or input mode becomes invalid. Existing skip controls and game-provided text remain in place.
@@ -92,7 +96,7 @@ One pending confirmation uses the game's own confirmation-button scene, animatio
 | Event hover tips | Optional hold inspection consumes release; short taps on ordinary/shared event options stay native |
 | Crystal Sphere | Stage a hidden cell and pin native area highlights; revalidate tool/count/cell and serialize confirmed reveals |
 | Co-op treasure relics | Stage locally, then call native `PickRelic` on confirmation; no vote is sent during preview |
-| Shop cards, relics, potions, removal service | Confirm only affordable choices; recheck stock, price, and gold on submission |
+| Shop cards, relics, potions, removal service | Confirm only affordable choices; recheck stock, price, and gold on submission; pin the item's description until the confirmation ends. Another slot's hover tip is still created while one is pinned, unlike the Crystal Sphere pin, which suppresses both sides; suppressing creation would need the slot's whole focus reaction, including its scale and the merchant hand |
 | Rest-site options | Confirm the option, then enter the native effect or selection screen |
 | Deck removal from shops, events, or relics | Keep native selection, preview, back, and confirmation |
 | Upgrade, transform, enchantment, bundle | Keep existing native preview and confirmation |
@@ -108,8 +112,16 @@ Child controls can consume pointer input before a scroll parent receives it. `To
 
 Supported surfaces include scrollable containers, card grids, dropdowns, rewards, credits, and horizontal timeline slots. Sliders and scrollbars keep their native ownership. Maps already have their own drag protection and travel/drawing guards, so the mod leaves that path alone. No inertial scrolling is added.
 
+## Beta-only game modes
+
+Beta-only modes must not enter the mandatory patch manifest. `GameAdapter.ResolvePatches` binds every target through a compile-time `typeof` and resolves the whole manifest before patching anything, so a type that exists only on the beta branch would fail resolution and disable every touch override on stable. `GameMode` cannot be referenced either: stable exposes `None, Standard, Daily, Custom` while beta v0.114.0 exposes `None, Standard, Daily, Dread, Blitz`, so the same ordinal names a different mode on each branch. Mode-specific behavior therefore has to be resolved by name at runtime and skipped when absent, the way `GameCompatibility` resolves input seams and `SettingsIntegrations` resolves RitsuLib.
+
+Dread needs no such code either. It is a standard run forced to ascension 10 with a per-act `DominionModel` and an added Ascender's Bane, and its only mode-specific nodes are the six pre-run screen types under `Nodes.Screens.Dread` plus a top-bar icon config. No Dread type derives from any patched declaring type, so no `DeclaredMethod` patch silently misses one. Its setup and co-op lobby screens reuse `NCharacterSelectButton` with the native `NConfirmButton`, and its one mode-exclusive in-run choice, `KnowledgeDemonDominion`, opens the already-patched `NChooseACardSelectionScreen`. Inside a run the game tests `AscensionHelper.IsDread()` rather than the `GameMode` value, so a mode probe written for Dread has to use that predicate.
+
+Blitz needs no such code today. `NBlitzMerchantSlot` extends `NMerchantSlot` without overriding `OnSelected`, so purchase confirmation covers Blitz entries through the existing patch; those entries cost nothing, which keeps `EnoughGold` true and the insufficient-gold passthrough unreachable. `NBlitzScreen` reuses the standard character-select controls, and Blitz card rewards, rest sites, the act-start Ancient event, and the Neow grid open already-patched screens. `NBlitzTopBarMapPoint` emits `Released` with no subscriber, so a tap on the top-bar map is inert and travel stays on the proceed button.
+
 ## Loading, resources, and compatibility
 
 The game loads the matching manifest and DLL, then invokes the attributed initializer. Touch-STS2 embeds localization and the cursor texture, and needs no additional resource pack or mod dependency. It defines no custom Godot node subclasses; settings, confirmation controls, and cursor rendering use existing native types.
 
-`min_game_version` is a lower bound, not a guarantee of compatibility with future releases. The shared DLL compiles against stable v0.107.1 and supports the beta v0.111.0 input API through `GameCompatibility`. The manifest minimum stays at `0.107.1` so the stable loader accepts it. Stable assembly identity does not prevent runtime API or behavioral changes. Patch signatures, input-mode adapters, relevant private fields, scroll contracts, the native target property, and the reward-preview entry are checked before installation. A mismatch disables the overrides with a named error; static checks alone are not proof of runtime correctness.
+`min_game_version` is a lower bound, not a guarantee of compatibility with future releases. The shared DLL compiles against stable v0.107.1 references and adapts the beta input API through `GameCompatibility`. Its verified version range is v0.107.1 through v0.114.0, which covers stable v0.111.1 and beta v0.114.0; a version outside that range warns and disables nothing. The manifest minimum stays at `0.107.1` so the stable loader accepts it. Stable assembly identity does not prevent runtime API or behavioral changes. Patch signatures, input-mode adapters, relevant private fields, scroll contracts, the native target property, the reward-preview entry, and the shop inspect seams are checked before installation. A mismatch disables the overrides with a named error; static checks alone are not proof of runtime correctness.

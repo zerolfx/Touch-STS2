@@ -57,7 +57,7 @@ static void ValidatePackage(string[] args)
         Version.TryParse(minimumGameVersion, out _),
         "Minimum game version must have three numeric components.");
     var minimumVersion = Version.Parse(minimumGameVersion);
-    Require(minimumVersion <= new Version(0, 107, 1), "Minimum game version exceeds supported stable game version 0.107.1.");
+    Require(minimumVersion <= new Version(0, 107, 1), "Minimum game version exceeds the oldest supported game version 0.107.1.");
     string version = root.GetProperty("version").GetString()!;
     Require(Version.TryParse(version, out var expectedVersion) && expectedVersion.Revision == -1 && expectedVersion.Build >= 0,
         "Manifest version must have three numeric components.");

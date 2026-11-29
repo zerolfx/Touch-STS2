@@ -10,7 +10,9 @@ using MegaCrit.Sts2.Core.Nodes.Screens;
 using MegaCrit.Sts2.Core.Nodes.Screens.Credits;
 using MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
+using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 using MegaCrit.Sts2.Core.Nodes.Screens.Timeline;
+using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Nodes.Rewards;
 using MegaCrit.Sts2.Core.Nodes.HoverTips;
 using MegaCrit.Sts2.Core.Rewards;
@@ -33,6 +35,7 @@ internal static class TouchUi
         [typeof(NSlotsContainer)] = "_targetPosition"
     };
     private static readonly Dictionary<Type, FieldInfo> Fields = new();
+    private static readonly Dictionary<Type, bool> SlotPreviews = new();
     private static TouchPress? _press;
     private static Control? _origin, _scroll;
     private static NCardHolder? _card;
@@ -41,6 +44,8 @@ internal static class TouchUi
     private static Reward? _rewardModel;
     private static NEventOptionButton? _eventButton;
     private static EventOption? _eventOption;
+    private static NMerchantSlot? _slot;
+    private static MerchantEntry? _slotEntry;
     private static IScreenContext? _context;
     private static Vector2 _start, _last;
     private static bool _replaying;
@@ -96,6 +101,7 @@ internal static class TouchUi
             NCardHolder? card = null;
             NRewardButton? reward = null;
             NEventOptionButton? eventButton = null;
+            NMerchantSlot? slot = null;
             for (Node? n = hovered; n != null; n = n.GetParent())
             {
                 // Sliders, scrollbars and confirmation buttons keep native press/release ownership.
@@ -105,13 +111,20 @@ internal static class TouchUi
                 if (n is NRewardButton rewardButton && rewardButton.Reward?.HoverTips.Any() == true) reward = rewardButton;
                 if (n is NEventOptionButton optionButton && !optionButton.Option.IsLocked &&
                     !optionButton.Option.IsProceed && optionButton.Option.HoverTips.Any()) eventButton = optionButton;
+                // Only stocked slots that own a native inspector, including ones too expensive to buy.
+                // The rest already describe themselves under a resting finger, and their hover state
+                // belongs to a child hitbox that the mod must not drive: a press inside the slot but
+                // outside that hitbox would latch the scale, tip and merchant hand with no way back.
+                if (n is NMerchantSlot merchantSlot && merchantSlot.Entry is { IsStocked: true } &&
+                    HasNativePreview(merchantSlot.GetType())) slot = merchantSlot;
                 if (n is Control c && Fields.Keys.Any(t => t.IsInstanceOfType(n))) { scroll = c; break; }
             }
             if (scroll is NCardGrid grid && !CanScroll(grid)) scroll = null;
-            if (scroll == null && card == null && reward == null && eventButton == null) return false;
+            if (scroll == null && card == null && reward == null && eventButton == null && slot == null) return false;
             _origin = hovered; _scroll = scroll; _card = card; _cardModel = card?.CardModel;
             _reward = reward; _rewardModel = reward?.Reward;
             _eventButton = eventButton; _eventOption = eventButton?.Option;
+            _slot = slot; _slotEntry = slot?.Entry;
             _context = ActiveScreenContext.Instance.GetCurrentScreen();
             _start = _last = mouse.Position;
             var view = NGame.Instance.GetViewport().GetVisibleRect().Size;
@@ -169,7 +182,7 @@ internal static class TouchUi
     private static void TryInspect()
     {
         if (TouchRuntime.Active && NGame.IsGameFocusedWindow() && TouchSettings.LongPressInspect &&
-            Valid() && (_card != null || _reward != null || _eventButton != null) && _press!.TryHold(Now))
+            Valid() && (_card != null || _reward != null || _eventButton != null || _slot != null) && _press!.TryHold(Now))
         {
             TouchConfirmation.Clear();
             if (_card is { } card)
@@ -194,6 +207,13 @@ internal static class TouchUi
                 NHoverTipSet.Remove(eventButton);
                 eventButton.Call("OnFocus");
             }
+            else if (_slot is { } slot)
+            {
+                // Shop cards and relics reach their inspector through the native preview
+                // action, which a touchscreen cannot send. It clears its own hover tip, and
+                // the consumed release keeps the hold from buying anything.
+                slot.Call("OnPreview");
+            }
             GD.Print("[TouchSts2] long press: native preview (no selection)");
         }
     }
@@ -204,9 +224,20 @@ internal static class TouchUi
         (_reward == null || TouchConfirmation.Usable(_reward) && ReferenceEquals(_rewardModel, _reward.Reward)) &&
         (_eventButton == null || TouchConfirmation.Usable(_eventButton) && _eventButton.IsEnabled &&
             !_eventButton.Option.IsLocked && ReferenceEquals(_eventOption, _eventButton.Option)) &&
+        (_slot == null || TouchConfirmation.Usable(_slot) &&
+            ReferenceEquals(_slotEntry, _slot.Entry) && _slotEntry!.IsStocked) &&
         (_scroll == null || TouchConfirmation.Usable(_scroll)) && (_scroll is not NCardGrid grid || CanScroll(grid));
 
     private static bool CanScroll(NCardGrid grid) => (bool)_gridCanScroll!.GetValue(grid)!;
+
+    // Shop cards and relics override the preview with a native inspector screen.
+    // Potions, the removal service and Blitz tokens inherit the empty base method.
+    internal static bool HasNativePreview(Type type)
+    {
+        if (SlotPreviews.TryGetValue(type, out bool declared)) return declared;
+        var owner = AccessTools.Method(type, "OnPreview", [])?.DeclaringType;
+        return SlotPreviews[type] = owner != null && owner != typeof(NMerchantSlot);
+    }
 
     private static void Scroll(Vector2 delta)
     {
@@ -223,6 +254,7 @@ internal static class TouchUi
         _press = null; _origin = null; _scroll = null; _card = null; _cardModel = null;
         _reward = null; _rewardModel = null; _context = null;
         _eventButton = null; _eventOption = null;
+        _slot = null; _slotEntry = null;
     }
 
     internal static void RegisterMenuButton(NMainMenuTextButton button) => MenuButtons.Add((button, button.CustomMinimumSize));

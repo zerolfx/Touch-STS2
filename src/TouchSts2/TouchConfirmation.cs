@@ -81,6 +81,8 @@ internal static class TouchConfirmation
     }
 
     internal static bool IsWithin(Control screen) => Pending && Usable(_selection) && screen.IsAncestorOf(_selection!);
+    internal static bool IsSelection(Control node) =>
+        TouchRuntime.Active && Pending && Usable(_selection) && ReferenceEquals(_selection, node);
 
     internal static bool Usable(Control? node) => GodotObject.IsInstanceValid(node) && !node!.IsQueuedForDeletion() && node.IsVisibleInTree();
     internal static bool Contains(Control? node, Vector2 point) => Usable(node) &&

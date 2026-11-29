@@ -13,6 +13,7 @@ using MegaCrit.Sts2.Core.Entities.RestSite;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 using MegaCrit.Sts2.Core.Nodes.Screens;
+using MegaCrit.Sts2.Core.Nodes.HoverTips;
 using MegaCrit.Sts2.Core.Nodes.Relics;
 using MegaCrit.Sts2.Core.Nodes.Rewards;
 using MegaCrit.Sts2.Core.Nodes.Screens.TreasureRoomRelic;
@@ -60,6 +61,7 @@ internal static class GameAdapter
             (typeof(NCrystalSphereScreen), "OnHoverCell", [typeof(NCrystalSphereCell)], nameof(CrystalHover), null),
             (typeof(NCrystalSphereScreen), "OnUnhoverCell", [typeof(NCrystalSphereCell)], nameof(CrystalHover), null),
             (typeof(NMerchantSlot), "OnSelected", [], nameof(ShopSelected), null),
+            (typeof(NMerchantSlot), "ClearHoverTip", [], nameof(KeepShopTip), null),
             (typeof(NRestSiteButton), "SelectOption", [typeof(RestSiteOption)], nameof(RestSelected), null),
             (typeof(NCardHolder), "ClearHoverTips", [], nameof(ClearCardTips), null),
             (typeof(NMainMenuTextButton), "ConnectSignals", [], null, nameof(MenuReady))
@@ -94,6 +96,9 @@ internal static class GameAdapter
             throw new MissingMemberException("NTargetManager.HoveredNode");
         if (AccessTools.DeclaredMethod(typeof(NRewardButton), "OnFocus", []) == null)
             throw new MissingMethodException("NRewardButton.OnFocus");
+        // A held shop card or relic opens the slot's native inspector.
+        if (AccessTools.DeclaredMethod(typeof(NMerchantSlot), "OnPreview", []) == null)
+            throw new MissingMethodException("NMerchantSlot.OnPreview");
         foreach (var item in resolved)
         {
             if (item.Method.Name is "IsCardInPlayZone" or "IsCardInCancelZone" && item.Method.ReturnType != typeof(bool))
@@ -159,7 +164,8 @@ internal static class GameAdapter
         int cost = entry.Cost;
         TouchConfirmation.Stage(__instance,
             () => ObserveTask((Task)__originalMethod.Invoke(__instance, null)!),
-            () => TouchConfirmation.Usable(__instance) && ReferenceEquals(entry, __instance.Entry) && entry.IsStocked && entry.EnoughGold && entry.Cost == cost);
+            () => TouchConfirmation.Usable(__instance) && ReferenceEquals(entry, __instance.Entry) && entry.IsStocked && entry.EnoughGold && entry.Cost == cost,
+            () => ReleaseShopTip(__instance));
         __result = Task.CompletedTask;
         return false;
     }
@@ -265,6 +271,25 @@ internal static class GameAdapter
 
     // Keep the staged area visible while the pointer moves to the confirmation button.
     private static bool CrystalHover(NCrystalSphereScreen __instance) => !TouchConfirmation.IsWithin(__instance);
+
+    // Same reason for a staged purchase: the item's own description is the only
+    // statement of what is being bought, and unfocusing the slot would drop it.
+    private static bool KeepShopTip(NMerchantSlot __instance) => !TouchConfirmation.IsSelection(__instance);
+
+    // A pinned description outlives native hover, so release it with the confirmation.
+    // A pointer still on the hitbox is the exception: native hover owns the tip again there,
+    // and nothing would recreate it for a finger that never left. The test is the hitbox and
+    // not the slot's own rect, because only a hitbox exit reaches OnUnfocus and clears the tip;
+    // the rest of the slot, its price row included, can be hovered without that ever happening.
+    private static void ReleaseShopTip(NMerchantSlot slot)
+    {
+        if (!GodotObject.IsInstanceValid(slot) || slot.IsQueuedForDeletion()) return;
+        var hitbox = slot.Hitbox;
+        var hovered = slot.IsInsideTree() ? slot.GetViewport()?.GuiGetHoveredControl() : null;
+        if (hovered != null && GodotObject.IsInstanceValid(hitbox) &&
+            (ReferenceEquals(hovered, hitbox) || hitbox.IsAncestorOf(hovered))) return;
+        NHoverTipSet.Remove(slot);
+    }
 
     private static async void ObserveTask(Task task)
     {
